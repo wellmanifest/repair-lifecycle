@@ -35,7 +35,7 @@
     "budgets": {
       "maxImplementationFiles": 2,
       "maxAffectedComponents": 1,
-      "maxPublicInterfaceChanges": 0,
+      "maxPublicInterfaceChanges": 1,
       "maxRuntimeDependencies": 0
     },
     "architecture": {
@@ -51,7 +51,9 @@
         }
       ],
       "responsibilityChanges": false,
-      "interfaceChanges": [],
+      "interfaceChanges": [
+        "Close 3 outputSchema definitions in read-only profiles/dockuri.json catalog (wellmanifest.dockuri/manifest/v1, grants_execution_authority=false)"
+      ],
       "dataChanges": [],
       "ui": {
         "impact": "none",
