@@ -44,6 +44,36 @@ def _load_strict(path: Path) -> dict:
 
 
 class RepairLifecycleDockuriManifestTests(unittest.TestCase):
+    def _assert_closed_schema(self, schema: object, path: str) -> None:
+        self.assertIsInstance(schema, dict, f"{path}: schema must be an object")
+        assert isinstance(schema, dict)
+        if "anyOf" in schema:
+            branches = schema["anyOf"]
+            self.assertIsInstance(branches, list, f"{path}.anyOf must be a list")
+            self.assertTrue(branches, f"{path}.anyOf must be non-empty")
+            for idx, branch in enumerate(branches):
+                self._assert_closed_schema(branch, f"{path}.anyOf[{idx}]")
+            return
+        stype = schema.get("type")
+        if stype == "object":
+            additional = schema.get("additionalProperties")
+            self.assertIsNot(additional, True, f"{path}: additionalProperties=true is open")
+            props = schema.get("properties")
+            if isinstance(props, dict) and props:
+                for key, sub in props.items():
+                    self._assert_closed_schema(sub, f"{path}.properties.{key}")
+            else:
+                self.assertTrue(
+                    additional is False or (isinstance(additional, dict) and bool(additional)),
+                    f"{path}: object schema needs closed properties or typed additionalProperties",
+                )
+        elif stype == "array":
+            items = schema.get("items")
+            self.assertIsInstance(items, dict, f"{path}: array schema requires items object")
+            self._assert_closed_schema(items, f"{path}.items")
+        else:
+            self.assertIsNotNone(stype, f"{path}: schema must declare type or anyOf")
+
     def test_manifest_is_closed_read_only_and_secret_free(self) -> None:
         raw_text = MANIFEST_PATH.read_text(encoding="utf-8")
         self.assertIsNone(SECRET_PATTERN.search(raw_text))
@@ -70,11 +100,13 @@ class RepairLifecycleDockuriManifestTests(unittest.TestCase):
             self.assertTrue(set(op["effects"]).issubset({"pure", "read"}))
             self.assertEqual(op["inputSchema"]["type"], "object")
             self.assertIs(op["inputSchema"]["additionalProperties"], False)
+            self._assert_closed_schema(op["outputSchema"], f"{op['id']}.outputSchema")
 
     def test_all_four_runtime_refs_resolve_match_signatures_and_invoke(self) -> None:
         if str(SRC_DIR) not in sys.path:
             sys.path.insert(0, str(SRC_DIR))
         manifest = _load_strict(MANIFEST_PATH)
+        ops_by_id = {op["id"]: op for op in manifest["operations"]}
         resolved: dict[str, object] = {}
         for op in manifest["operations"]:
             rel_path, symbol = op["runtimeRef"].split(":", 1)
@@ -94,6 +126,16 @@ class RepairLifecycleDockuriManifestTests(unittest.TestCase):
         self.assertEqual(resolved["repair_lifecycle_load_and_validate"](profile_path), [])
         profile_doc = _load_strict(profile_path)
         self.assertEqual(resolved["repair_lifecycle_validate_document"](profile_doc), [])
+
+        bad_findings = resolved["repair_lifecycle_validate_document"]({})
+        self.assertTrue(bad_findings)
+        finding_schema = ops_by_id["repair_lifecycle_validate_document"]["outputSchema"]["items"]
+        severities = set(finding_schema["properties"]["severity"]["enum"])
+        for finding in bad_findings:
+            self.assertIsInstance(finding.code, str)
+            self.assertIsInstance(finding.path, str)
+            self.assertIsInstance(finding.message, str)
+            self.assertIn(finding.severity, severities)
 
 
 if __name__ == "__main__":

@@ -40,7 +40,21 @@
         }
       },
       "outputSchema": {
-        "type": "array"
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "path", "message", "severity"],
+          "properties": {
+            "code": {"type": "string"},
+            "path": {"type": "string"},
+            "message": {"type": "string"},
+            "severity": {
+              "type": "string",
+              "enum": ["critical", "error", "warning", "info"]
+            }
+          }
+        }
       }
     },
     {
@@ -60,7 +74,21 @@
         }
       },
       "outputSchema": {
-        "type": "array"
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "path", "message", "severity"],
+          "properties": {
+            "code": {"type": "string"},
+            "path": {"type": "string"},
+            "message": {"type": "string"},
+            "severity": {
+              "type": "string",
+              "enum": ["critical", "error", "warning", "info"]
+            }
+          }
+        }
       }
     },
     {
@@ -79,7 +107,27 @@
           "text": {"type": "string"}
         }
       },
-      "outputSchema": {}
+      "outputSchema": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": {"type": ["string", "number", "boolean", "array", "object", "null"]}
+          },
+          {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {"type": ["string", "number", "boolean", "array", "object", "null"]}
+                },
+                {"type": ["string", "number", "boolean", "null"]}
+              ]
+            }
+          },
+          {"type": ["string", "number", "boolean", "null"]}
+        ]
+      }
     }
   ]
 }
